@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>EV Charging Cost & Efficiency Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      background: #f4f5f7;
+      color: #111827;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    /* ---------- MAIN LAYOUT (NO OVERLAP, NO BREAK) ---------- */
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      align-items: flex-start;
+    }
+    .card {
+      background: white;
+      border-radius: 1.5rem;
+      padding: 1.2rem 1.4rem;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      flex: 1 1 380px;   /* each card tries to take half width, but can wrap */
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    /* ---------- CARD HEADER ---------- */
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.9rem;
+      gap: 0.75rem;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    .badge {
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      background: #e5f3ff;
+      color: #1d4ed8;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    /* ---------- FORM ---------- */
+    form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.75rem 1rem;
+    }
+    @media (max-width: 800px) {
+      form {
+        grid-template-columns: 1fr;
+      }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+    }
+    .field label {
+      font-weight: 500;
+    }
+    .field small {
+      font-size: 0.7rem;
+      color: #6b7280;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="month"],
+    select {
+      border-radius: 0.8rem;
+      border: 1px solid #d1d5db;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+      background: #f9fafb;
+      width: 100%;      /* important: prevent breaking layout */
+    }
+    input:focus,
+    select:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.2);
+      background: white;
+    }
+    input::placeholder {
+      color: #9ca3af;
+    }
+
+    .field-inline {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .field-inline select {
+      flex: 0 0 40%;
+    }
+
+    .btn-primary {
+      margin-top: 0.4rem;
+      grid-column: 1 / -1;
+      border: none;
+      border-radius: 999px;
+      padding: 0.8rem 1.1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      cursor: pointer;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.4rem;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px rgba(37, 99, 235, 0.45);
+      filter: brightness(1.03);
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+      box-shadow: 0 5px 15px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-secondary {
+      border-radius: 999px;
+      border: 1px solid #d1d5db;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.78rem;
+      background: white;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      color: #374151;
+    }
+    .btn-secondary:hover {
+      background: #f3f4f6;
+    }
+
+    /* ---------- SUMMARY TOP ROW ---------- */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.8rem;
+      margin-top: 0.3rem;
+      margin-bottom: 0.6rem;
+    }
+    @media (max-width: 900px) {
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 600px) {
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .summary-card {
+      border-radius: 1rem;
+      padding: 0.7rem 0.9rem;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+    }
+    .summary-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b7280;
+      margin-bottom: 0.2rem;
+    }
+    .summary-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .summary-sub {
+      font-size: 0.7rem;
+      color: #6b7280;
+    }
+
+    /* ---------- MONTH SELECTOR (RED BOX AREA) ---------- */
+    .month-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .month-selector input[type="month"] {
+      max-width: 11.5rem;  /* prevent it from growing too wide */
+      padding: 0.4rem 0.7rem;
+      border-radius: 0.9rem;
+    }
+
+    /* ---------- TABLE & WRAPPER ---------- */
+    .table-wrapper {
+      max-height: 420px;
+      overflow-y: auto;
+      overflow-x: auto;   /* NEW: horizontal scroll if table is wider */
+      border-radius: 0.9rem;
+      border: 1px solid #e5e7eb;
+      background: white;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 780px;    /* keep columns readable but inside scroll */
+    }
+    thead {
+      background: #f3f4f6;
+    }
+    th, td {
+      padding: 0.5rem 0.4rem;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) {
+      background: #f9fafb;
+    }
+    tbody tr:hover {
+      background: #eef2ff;
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+    .tag-paid {
+      font-size: 0.68rem;
+      padding: 0.1rem 0.36rem;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #166534;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+    .muted {
+      color: #9ca3af;
+      font-size: 0.8rem;
+      padding: 0.5rem 0.2rem;
+    }
+    .footer-note {
+      margin-top: 0.5rem;
+      font-size: 0.7rem;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <h1>EV Charging Cost & Efficiency Tracker</h1>
+
+  <div class="app-shell">
+    <!-- LEFT: Input Form -->
+    <section class="card">
+      <div class="card-header">
+        <h2>New Charging Session</h2>
+        <span class="badge">Manual Log</span>
+      </div>
+
+      <form id="charge-form">
+        <div class="field">
+          <label for="date">Date</label>
+          <input type="date" id="date" required />
+        </div>
+
+        <div class="field">
+          <label for="energy">Charged Energy (kWh)</label>
+          <input type="number" id="energy" min="0" step="0.01" placeholder="e.g. 24.5" required />
+        </div>
+
+        <div class="field">
+          <label for="chargingFee">Charging Fee (MYR)</label>
+          <input type="number" id="chargingFee" min="0" step="0.01" placeholder="e.g. 18.50" value="0" />
+        </div>
+
+        <div class="field">
+          <label>Other Fee</label>
+          <div class="field-inline">
+            <input type="number" id="otherFee" min="0" step="0.01" placeholder="e.g. 4.00" value="0" />
+            <select id="otherFeeType">
+              <option value="">None</option>
+              <option value="Parking">Parking</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <small>(Optional) Parking or other charges</small>
+        </div>
+
+        <div class="field">
+          <label for="location">Charging Location</label>
+          <input type="text" id="location" placeholder="e.g. KL Eco City" />
+        </div>
+
+        <div class="field">
+          <label for="station">Charging Station</label>
+          <select id="station">
+            <option value="Tesla Supercharger">Tesla Supercharger</option>
+            <option value="Tesla Destination">Tesla Destination Charger</option>
+            <option value="Charge+">Charge+</option>
+            <option value="Other Public">Other Public Network</option>
+            <option value="Home">Home / Office</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="balanceRange">Balance Range After Charge (km)</label>
+          <input type="number" id="balanceRange" min="0" step="1" placeholder="e.g. 430" />
+        </div>
+
+        <div class="field">
+          <label for="mileage">Current Odometer (km)</label>
+          <input type="number" id="mileage" min="0" step="1" placeholder="e.g. 2722" />
+          <small>Used to calculate distance driven between sessions.</small>
+        </div>
+
+        <button type="submit" class="btn-primary">
+          <span>Save Session</span>
+          <span>+</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- RIGHT: Summary & Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Monthly Summary</h2>
+        <div class="month-selector">
+          <span>Month:</span>
+          <input type="month" id="monthFilter" />
+          <button type="button" id="btnThisMonth" class="btn-secondary">
+            Today 📅
+          </button>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="summary-label">Avg Efficiency</div>
+          <div class="summary-value" id="avgEfficiency">–</div>
+          <div class="summary-sub">km per kWh</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Avg Cost</div>
+          <div class="summary-value" id="avgCost">–</div>
+          <div class="summary-sub">MYR per km</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Total Paid</div>
+          <div class="summary-value" id="totalPaid">RM 0.00</div>
+          <div class="summary-sub">Charging + other fees</div>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>kWh</th>
+              <th>Charging Fee</th>
+              <th>Other Fee</th>
+              <th>Station</th>
+              <th>Location</th>
+              <th>Balance (km)</th>
+              <th>Odo (km)</th>
+              <th>Total Paid</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <!-- rows injected here -->
+          </tbody>
+        </table>
+      </div>
+      <div class="muted" id="emptyState" style="display:none;">
+        No sessions logged for this month yet. Add a new session on the left to see your cost and efficiency.
+      </div>
+
+      <div class="footer-note">
+        Efficiency = total distance (km) ÷ total paid energy (kWh) within the selected month.  
+        Cost per km = total paid amount ÷ total distance (km).
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "evChargingLogs_v1";
+
+      const form = document.getElementById("charge-form");
+      const monthFilter = document.getElementById("monthFilter");
+      const btnThisMonth = document.getElementById("btnThisMonth");
+      const logBody = document.getElementById("logBody");
+      const emptyState = document.getElementById("emptyState");
+
+      const avgEfficiencyEl = document.getElementById("avgEfficiency");
+      const avgCostEl = document.getElementById("avgCost");
+      const totalPaidEl = document.getElementById("totalPaid");
+
+      function loadLogs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      function saveLogs(logs) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      }
+      function getMonthKeyFromDate(dateStr) {
+        return dateStr ? dateStr.slice(0, 7) : "";
+      }
+      function toCurrency(num) {
+        if (isNaN(num)) return "RM 0.00";
+        return "RM " + num.toFixed(2);
+      }
+      function formatNumber(num, decimals) {
+        if (num == null || isNaN(num)) return "–";
+        return num.toFixed(decimals);
+      }
+
+      function calculateStatsForMonth(logs, monthKey) {
+        const monthLogs = logs
+          .filter((r) => r.monthKey === monthKey)
+          .slice()
+          .sort((a, b) => {
+            if (a.date === b.date) {
+              return (a.mileageKm || 0) - (b.mileageKm || 0);
+            }
+            return a.date.localeCompare(b.date);
+          });
+
+        let totalPaid = 0;
+        let totalEnergy = 0;
+        let totalDistance = 0;
+
+        for (const rec of monthLogs) {
+          totalPaid += (rec.chargingFee || 0) + (rec.otherFee || 0);
+          totalEnergy += rec.energyKWh || 0;
+        }
+
+        for (let i = 1; i < monthLogs.length; i++) {
+          const prev = monthLogs[i - 1];
+          const curr = monthLogs[i];
+          if (prev.mileageKm != null && curr.mileageKm != null) {
+            const delta = curr.mileageKm - prev.mileageKm;
+            if (delta > 0) totalDistance += delta;
+          }
+        }
+
+        let avgEfficiency = null;
+        let avgCost = null;
+        if (totalDistance > 0 && totalEnergy > 0) {
+          avgEfficiency = totalDistance / totalEnergy;
+        }
+        if (totalDistance > 0) {
+          avgCost = totalPaid / totalDistance;
+        }
+
+        return { monthLogs, totalPaid, avgEfficiency, avgCost };
+      }
+
+      function renderTable(monthLogs) {
+        logBody.innerHTML = "";
+        if (!monthLogs.length) {
+          emptyState.style.display = "block";
+          return;
+        }
+        emptyState.style.display = "none";
+
+        for (const rec of monthLogs) {
+          const totalPaid = (rec.chargingFee || 0) + (rec.otherFee || 0);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${rec.date}</td>
+            <td>${formatNumber(rec.energyKWh, 2)}</td>
+            <td>${toCurrency(rec.chargingFee || 0)}</td>
+            <td>
+              ${toCurrency(rec.otherFee || 0)}
+              ${
+                rec.otherFee && rec.otherFeeType
+                  ? `<span class="tag-paid">${rec.otherFeeType}</span>`
+                  : ""
+              }
+            </td>
+            <td><span class="pill">${rec.station || ""}</span></td>
+            <td>${rec.location || ""}</td>
+            <td>${rec.balanceRangeKm != null ? rec.balanceRangeKm : "–"}</td>
+            <td>${rec.mileageKm != null ? rec.mileageKm : "–"}</td>
+            <td>${toCurrency(totalPaid)}</td>
+          `;
+          logBody.appendChild(tr);
+        }
+      }
+
+      function updateSummary(monthKey) {
+        const logs = loadLogs();
+        if (!monthKey) {
+          avgEfficiencyEl.textContent = "–";
+          avgCostEl.textContent = "–";
+          totalPaidEl.textContent = "RM 0.00";
+          logBody.innerHTML = "";
+          emptyState.style.display = "block";
+          return;
+        }
+
+        const { monthLogs, totalPaid, avgEfficiency, avgCost } =
+          calculateStatsForMonth(logs, monthKey);
+
+        totalPaidEl.textContent = toCurrency(totalPaid);
+        avgEfficiencyEl.textContent =
+          avgEfficiency != null ? formatNumber(avgEfficiency, 2) : "–";
+        avgCostEl.textContent =
+          avgCost != null ? formatNumber(avgCost, 3) : "–";
+
+        renderTable(monthLogs);
+      }
+
+      function getTodayMonthKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        return `${y}-${m}`;
+      }
+
+      function initMonthFilter() {
+        const todayMonthKey = getTodayMonthKey();
+        monthFilter.value = todayMonthKey;
+        updateSummary(todayMonthKey);
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const date = document.getElementById("date").value;
+        const energy = parseFloat(document.getElementById("energy").value || "0");
+        const chargingFee = parseFloat(
+          document.getElementById("chargingFee").value || "0"
+        );
+        const otherFee = parseFloat(
+          document.getElementById("otherFee").value || "0"
+        );
+        const otherFeeType = document.getElementById("otherFeeType").value;
+        const location = document.getElementById("location").value.trim();
+        const station = document.getElementById("station").value;
+        const balanceRangeRaw = document.getElementById("balanceRange").value;
+        const mileageRaw = document.getElementById("mileage").value;
+
+        if (!date) {
+          alert("Please select a date.");
+          return;
+        }
+        if (!(energy > 0)) {
+          alert("Please enter a valid charged energy (kWh).");
+          return;
+        }
+
+        const balanceRange =
+          balanceRangeRaw === "" ? null : parseFloat(balanceRangeRaw);
+        const mileage =
+          mileageRaw === "" ? null : parseFloat(mileageRaw);
+
+        const monthKey = getMonthKeyFromDate(date);
+        const logs = loadLogs();
+
+        const record = {
+          id: Date.now().toString(36) + Math.random().toString(16).slice(2),
+          date,
+          monthKey,
+          energyKWh: energy,
+          chargingFee: isNaN(chargingFee) ? 0 : chargingFee,
+          otherFee: isNaN(otherFee) ? 0 : otherFee,
+          otherFeeType: otherFeeType || "",
+          location,
+          station,
+          balanceRangeKm: isNaN(balanceRange) ? null : balanceRange,
+          mileageKm: isNaN(mileage) ? null : mileage,
+        };
+
+        logs.push(record);
+        saveLogs(logs);
+
+        if (!monthFilter.value) {
+          monthFilter.value = monthKey;
+        }
+        updateSummary(monthFilter.value || monthKey);
+
+        // Clear numeric fields but keep date & station
+        document.getElementById("energy").value = "";
+        document.getElementById("chargingFee").value = "0";
+        document.getElementById("otherFee").value = "0";
+        document.getElementById("otherFeeType").value = "";
+        document.getElementById("location").value = "";
+        document.getElementById("balanceRange").value = "";
+        document.getElementById("mileage").value = "";
+      });
+
+      monthFilter.addEventListener("change", () => {
+        updateSummary(monthFilter.value);
+      });
+
+      btnThisMonth.addEventListener("click", () => {
+        const todayMonthKey = getTodayMonthKey();
+        monthFilter.value = todayMonthKey;
+        updateSummary(todayMonthKey);
+      });
+
+      initMonthFilter();
+    })();
+  </script>
+</body>
+</html>
